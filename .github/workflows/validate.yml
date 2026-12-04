@@ -1,0 +1,58 @@
+name: Validate Harbor Task Factory
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies and Harbor 0.25.x
+        run: |
+          python -m pip install --upgrade pip
+          pip install pytest "harbor==0.25.*"
+
+      - name: Clone pallets/click at verified baseline commit
+        run: |
+          mkdir -p repos
+          git clone --depth 50 https://github.com/pallets/click.git repos/click
+          git -C repos/click checkout 08b803cf32ceb2ae6a772c62d5da42757a897d44
+          pip install -e repos/click
+
+      - name: Generate 5 Harbor task packages
+        run: |
+          python -m task_factory generate --repo ./repos/click --out ./generated_tasks
+
+      - name: Run local validation, full regression, and mutation matrix
+        run: |
+          python -m task_factory validate --tasks-dir ./generated_tasks --repo ./repos/click --mutate --report ./validation_report.json
+
+      - name: Run Harbor Docker validation (nop & oracle) on sample task
+        run: |
+          harbor run -p ./generated_tasks/click-duration-type -a nop -k 1 -o ./harbor_runs/ci/nop --no-delete -y
+          harbor run -p ./generated_tasks/click-duration-type -a oracle -k 1 -o ./harbor_runs/ci/oracle --no-delete -y
+
+          NOP_REWARD=$(cat $(find ./harbor_runs/ci/nop -name reward.txt | head -n 1))
+          ORACLE_REWARD=$(cat $(find ./harbor_runs/ci/oracle -name reward.txt | head -n 1))
+          echo "NOP reward: $NOP_REWARD | Oracle reward: $ORACLE_REWARD"
+          test "$NOP_REWARD" = "0.0"
+          test "$ORACLE_REWARD" = "1.0"
+
+      - name: Upload validation artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: harbor-validation-evidence
+          path: |
+            validation_report.json
+            harbor_runs/

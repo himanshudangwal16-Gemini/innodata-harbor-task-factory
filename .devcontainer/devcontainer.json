@@ -1,0 +1,8 @@
+{
+  "name": "Innodata Harbor Task Factory",
+  "image": "mcr.microsoft.com/devcontainers/python:3.12",
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {}
+  },
+  "postCreateCommand": "pip install pytest 'harbor==0.25.*' && mkdir -p repos && git clone --depth 50 https://github.com/pallets/click.git repos/click && git -C repos/click checkout 08b803cf32ceb2ae6a772c62d5da42757a897d44 && pip install -e repos/click"
+}
