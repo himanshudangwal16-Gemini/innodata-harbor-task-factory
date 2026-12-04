@@ -1,0 +1,5 @@
+[
+  "test_feature_duration_type.py::test_duration_basic_units",
+  "test_feature_duration_type.py::test_duration_as_seconds_and_passthrough",
+  "test_feature_duration_type.py::test_duration_bounds_and_validation"
+]

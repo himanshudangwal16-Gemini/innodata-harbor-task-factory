@@ -1,0 +1,4 @@
+[
+  "test_feature_command_aliases.py::test_command_aliases_invocation_and_help",
+  "test_feature_command_aliases.py::test_command_aliases_conflicts"
+]

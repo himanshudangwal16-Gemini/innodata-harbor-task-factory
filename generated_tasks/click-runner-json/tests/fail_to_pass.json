@@ -1,0 +1,4 @@
+[
+  "test_feature_runner_json.py::test_runner_json_input_and_result_json",
+  "test_feature_runner_json.py::test_result_json_streams_and_errors"
+]

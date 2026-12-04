@@ -1,0 +1,69 @@
+diff --git a/src/click/testing.py b/src/click/testing.py
+index ac9a93d..280e5de 100644
+--- a/src/click/testing.py
++++ b/src/click/testing.py
+@@ -3,6 +3,7 @@ from __future__ import annotations
+ import collections.abc as cabc
+ import contextlib
+ import io
++import json
+ import os
+ import pdb
+ import shlex
+@@ -333,6 +334,27 @@ class Result:
+             "\r\n", "\n"
+         )
+ 
++    def json(
++        self, *, stream: t.Literal["stdout", "stderr", "output"] = "stdout"
++    ) -> t.Any:
++        """Parse the captured output stream as JSON."""
++        if stream == "stdout":
++            raw = self.stdout
++        elif stream == "stderr":
++            raw = self.stderr
++        elif stream == "output":
++            raw = self.output
++        else:
++            raise ValueError(
++                f"Invalid stream {stream!r}. Choose from 'stdout', 'stderr', or 'output'."
++            )
++        if not raw.strip():
++            raise ValueError(f"Cannot parse JSON from empty {stream} stream.")
++        try:
++            return json.loads(raw)
++        except json.JSONDecodeError as exc:
++            raise ValueError(f"Invalid JSON in {stream} stream: {exc}") from exc
++
+     def __repr__(self) -> str:
+         exc_str = repr(self.exception) if self.exception else "okay"
+         return f"<{type(self).__name__} {exc_str}>"
+@@ -622,6 +644,8 @@ class CliRunner:
+             formatting.FORCED_WIDTH = old_forced_width
+             pdb.Pdb.__init__ = old_pdb_init  # type: ignore[method-assign]
+ 
++    _UNSET: t.ClassVar[object] = object()
++
+     def invoke(
+         self,
+         cli: Command,
+@@ -631,6 +655,7 @@ class CliRunner:
+         catch_exceptions: bool | None = None,
+         color: bool = False,
+         context_settings: cabc.Mapping[str, t.Any] | None = None,
++        json_input: t.Any = _UNSET,
+         **extra: t.Any,
+     ) -> Result:
+         """Invokes a command in an isolated environment.  The arguments are
+@@ -685,6 +710,11 @@ class CliRunner:
+             traceback if available.
+         """
+         exc_info = None
++        if json_input is not self._UNSET:
++            if input is not None:
++                raise TypeError("Cannot specify both 'input' and 'json_input'.")
++            input = json.dumps(json_input)
++
+         if catch_exceptions is None:
+             catch_exceptions = self.catch_exceptions
+ 

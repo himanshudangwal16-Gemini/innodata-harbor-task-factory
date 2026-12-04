@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+*.pyc
+repos/
+.harbor_template_ref/
+harbor_runs/
+*.pptx

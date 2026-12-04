@@ -1,0 +1,33 @@
+schema_version = "1.4"
+artifacts = []
+
+[metadata]
+task_id = "click-duration-type"
+title = "Add DurationParamType (click.Duration / click.DURATION)"
+repo = "https://github.com/pallets/click.git"
+base_commit = "08b803cf32ceb2ae6a772c62d5da42757a897d44"
+language = "python"
+test_runner = "pytest"
+license = "BSD-3-Clause"
+category = "feature-development"
+difficulty = "medium"
+
+[verifier]
+timeout_sec = 600.0
+environment_mode = "shared"
+collect = []
+
+[verifier.env]
+
+[agent]
+timeout_sec = 600.0
+
+[environment]
+network_mode = "public"
+build_timeout_sec = 600.0
+os = "linux"
+mcp_servers = []
+
+[environment.env]
+
+[solution.env]

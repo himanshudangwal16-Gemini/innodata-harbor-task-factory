@@ -1,0 +1,4 @@
+[
+  "test_feature_choice_aliases.py::test_choice_aliases_resolution",
+  "test_feature_choice_aliases.py::test_choice_aliases_case_sensitive_and_validation"
+]

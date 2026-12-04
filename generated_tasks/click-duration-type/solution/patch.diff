@@ -1,0 +1,140 @@
+diff --git a/src/click/__init__.py b/src/click/__init__.py
+index a34ab02..60f6848 100644
+--- a/src/click/__init__.py
++++ b/src/click/__init__.py
+@@ -55,7 +55,9 @@ from .termui import style as style
+ from .termui import unstyle as unstyle
+ from .types import BOOL as BOOL
+ from .types import Choice as Choice
++from .types import DURATION as DURATION
+ from .types import DateTime as DateTime
++from .types import Duration as Duration
+ from .types import File as File
+ from .types import FLOAT as FLOAT
+ from .types import FloatRange as FloatRange
+diff --git a/src/click/types.py b/src/click/types.py
+index 5d11e9f..f2f08a3 100644
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -8,7 +8,9 @@ import stat
+ import sys
+ import typing as t
+ import uuid
++import re
+ from datetime import datetime
++from datetime import timedelta
+ from gettext import gettext as _
+ from gettext import ngettext
+ 
+@@ -1397,9 +1399,111 @@ FLOAT: t.Final[FloatParamType] = FloatParamType()
+ #: also be selected by using ``bool`` as a type.
+ BOOL: t.Final[BoolParamType] = BoolParamType()
+ 
++class DurationParamType(ParamType[t.Any]):
++    """Parses human-readable duration strings (e.g. ``'30s'``, ``'1h30m'``,
++    ``'500ms'``) or numeric seconds into :class:`datetime.timedelta` objects
++    (or ``float`` seconds when ``as_seconds=True``).
++    """
++
++    name = "duration"
++
++    _UNIT_SECONDS: t.ClassVar[dict[str, float]] = {
++        "ms": 0.001,
++        "s": 1.0,
++        "m": 60.0,
++        "h": 3600.0,
++        "d": 86400.0,
++        "w": 604800.0,
++    }
++    _TOKEN_RE: t.ClassVar[re.Pattern[str]] = re.compile(
++        r"(\d+(?:\.\d+)?)\s*(ms|s|m|h|d|w)", re.IGNORECASE
++    )
++
++    def __init__(
++        self,
++        *,
++        as_seconds: bool = False,
++        min_seconds: float | None = None,
++        max_seconds: float | None = None,
++    ) -> None:
++        if (
++            min_seconds is not None
++            and max_seconds is not None
++            and min_seconds > max_seconds
++        ):
++            raise ValueError("'min_seconds' cannot be greater than 'max_seconds'.")
++        self.as_seconds = as_seconds
++        self.min_seconds = min_seconds
++        self.max_seconds = max_seconds
++
++    def convert(
++        self, value: t.Any, param: Parameter | None, ctx: Context | None
++    ) -> timedelta | float:
++        if isinstance(value, timedelta):
++            total_seconds = value.total_seconds()
++        elif isinstance(value, (int, float)) and not isinstance(value, bool):
++            total_seconds = float(value)
++        elif isinstance(value, str):
++            text = value.strip()
++            if not text:
++                self.fail(f"{value!r} is not a valid duration.", param, ctx)
++            try:
++                total_seconds = float(text)
++            except ValueError:
++                pos = 0
++                total_seconds = 0.0
++                matched = False
++                for match in self._TOKEN_RE.finditer(text):
++                    between = text[pos : match.start()]
++                    if between.strip():
++                        self.fail(f"{value!r} is not a valid duration.", param, ctx)
++                    amount = float(match.group(1))
++                    unit = match.group(2).lower()
++                    total_seconds += amount * self._UNIT_SECONDS[unit]
++                    pos = match.end()
++                    matched = True
++                if not matched or text[pos:].strip():
++                    self.fail(f"{value!r} is not a valid duration.", param, ctx)
++        else:
++            self.fail(f"{value!r} is not a valid duration.", param, ctx)
++
++        if total_seconds < 0:
++            self.fail(
++                f"Duration {value!r} must not be negative.",
++                param,
++                ctx,
++            )
++
++        if self.min_seconds is not None and total_seconds < self.min_seconds:
++            self.fail(
++                f"Duration {total_seconds:g}s is smaller than minimum {self.min_seconds:g}s.",
++                param,
++                ctx,
++            )
++
++        if self.max_seconds is not None and total_seconds > self.max_seconds:
++            self.fail(
++                f"Duration {total_seconds:g}s is larger than maximum {self.max_seconds:g}s.",
++                param,
++                ctx,
++            )
++
++        if self.as_seconds:
++            return total_seconds
++        return timedelta(seconds=total_seconds)
++
++    def __repr__(self) -> str:
++        return "DURATION"
++
++
++Duration = DurationParamType
++
+ #: A UUID parameter.
+ UUID: t.Final[UUIDParameterType] = UUIDParameterType()
+ 
++#: A duration parameter.
++DURATION: t.Final[DurationParamType] = DurationParamType()
++
+ 
+ class OptionHelpExtra(t.TypedDict, total=False):
+     envvars: tuple[str, ...]
